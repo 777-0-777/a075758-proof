@@ -1,0 +1,64 @@
+name: prove-all
+on: workflow_dispatch
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: j01
+            ns: "475 474 472 471 470 467 465 464 361 463 459 457 328 454 453 354 450 449 448 447 444 443 442 441 438 436 435 434 433 432 430 332 429 428 427 426 425 424 423 422 421 420 418 417 416 415 414 413 411 410 408 404 348 403 402 349 401 400 399 397 395 394 392 391 389 388 387 386 384 383 367 381 380 379 370 378 377 376 375 374 373 372 371 369 368 366 365 364 363 362 359 357 356 350 355 353 352 351 346 345 344 343 342 341 340 339 338 336 334 333 331 330 329 327 326"
+          - id: j02
+            ns: "458 520 519 518 516 396 515 514 513 511 510 508 507 506 505 504 503 502 488 501 456 500 468 498 496 495 493 492 476 490 489 487 486 469 485 484 482 481 480 479 478 382 477"
+          - id: j03
+            ns: "337 537 551 385 550 549 548 545 543 542 540 539 538 536 462 535 534 533 445 531 530 529 528 452 527 390 525 524 523 521"
+          - id: j04
+            ns: "580 579 578 576 575 573 571 570 569 568 565 564 563 562 409 561 560 559 558 556 555 554 552"
+          - id: j05
+            ns: "547 406 596 600 599 598 597 595 594 593 446 592 590 589 585 584 583 582"
+          - id: j06
+            ns: "398 587 358 586 581 572 451 577 412 466 499"
+          - id: j07
+            ns: "473 541 405 566 553"
+          - id: j08
+            ns: "546 360 574"
+          - id: j09
+            ns: "588 509"
+          - id: j10
+            ns: "557"
+          - id: j11
+            ns: "440"
+          - id: j12
+            ns: "494"
+          - id: j14
+            ns: "526"
+          - id: j15
+            ns: "517"
+          - id: j16
+            ns: "322"
+          - id: j17
+            ns: "460"
+          - id: j18
+            ns: "544"
+          - id: j19
+            ns: "522"
+          - id: j20
+            ns: "512"
+          - id: j21
+            ns: "393"
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y pari-gp
+      - name: run
+        run: |
+          if [ "$(echo '${{ matrix.ns }}' | wc -w)" -eq 1 ]; then export THREADS=2; else export THREADS=1; fi
+          timeout 20000 sh -c "echo '${{ matrix.ns }}' | tr ' ' '\n' | xargs -P4 -n1 sh one.sh" || true
+          cat res_*.txt > out_${{ matrix.id }}.txt || true
+          cat out_${{ matrix.id }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.id }}
+          path: out_${{ matrix.id }}.txt
