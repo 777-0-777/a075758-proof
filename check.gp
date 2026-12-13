@@ -44,7 +44,7 @@ check(n, prove=1) =
   if(k == 0, return([1, Str("zero: ", p, " divides n!-1, all k<", p, " composite")]));
   kf *= k; N = F + kf - 1;
   if(prove,
-    pr = iferr(isprime(N), E, -1);
+    pr = iferr(isprime(N), E, print("ERROR: ", E); -1);
     if(pr == 1, [1, "prime (proven)"],
     if(pr == 0, [0, "NOT prime"],
     if(ispseudoprime(N), [1, "prime (probable; proof not completed)"], [0, "composite"]))),
