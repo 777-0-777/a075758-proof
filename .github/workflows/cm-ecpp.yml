@@ -1,0 +1,67 @@
+name: cm-ecpp
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "n"
+        default: "240"
+      a:
+        description: "a(n)"
+        default: "551"
+jobs:
+  ecpp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: restore checkpoints
+        uses: actions/cache/restore@v4
+        with:
+          path: ckpt
+          key: ckpt-${{ inputs.n }}-${{ github.run_id }}
+          restore-keys: ckpt-${{ inputs.n }}-
+
+      - name: install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgmp-dev libmpfr-dev libmpc-dev libpari-dev pari-gp openmpi-bin libopenmpi-dev
+
+      - name: build MPFRCX and CM
+        run: |
+          wget -q https://www.multiprecision.org/downloads/mpfrcx-0.6.3.tar.gz
+          tar xzf mpfrcx-0.6.3.tar.gz
+          (cd mpfrcx-0.6.3 && ./configure && make -j4 && sudo make install)
+          sudo ldconfig
+          wget -q https://www.multiprecision.org/downloads/cm-0.4.4.tar.gz
+          tar xzf cm-0.4.4.tar.gz
+          (cd cm-0.4.4 && ./configure --enable-mpi && make -j4 && sudo make install)
+          sudo ldconfig
+          which ecpp ecpp-mpi ecpp-check
+
+      - name: run ecpp (stops itself before the 6 h limit; progress is checkpointed)
+        run: |
+          mkdir -p ckpt
+          echo "checkpoint files before run:"; ls -la ckpt
+          date
+          timeout 19200 mpirun --oversubscribe -np 5 ecpp-mpi -n '${{ inputs.n }}!+${{ inputs.a }}!-1' -t -v -f ckpt/cert_${{ inputs.n }} || true
+          date
+          echo "checkpoint files after run:"; ls -la ckpt
+
+      - name: save checkpoints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ckpt
+          key: ckpt-${{ inputs.n }}-${{ github.run_id }}
+
+      - name: verify certificate (if finished)
+        run: |
+          f=ckpt/cert_${{ inputs.n }}
+          if [ -f "$f" ]; then
+            echo "certificate file found:"; ls -la "$f"
+            ecpp-check -f "$f" || true
+            echo "read(\"$f\"); print(\"primecertisvalid: \", primecertisvalid(c))" | gp -q || true
+          else
+            echo "no final certificate yet; run the workflow again with the same inputs to continue"
+          fi
