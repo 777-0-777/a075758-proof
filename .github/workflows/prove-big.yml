@@ -1,0 +1,22 @@
+name: prove-big
+on: workflow_dispatch
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [544]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y pari-gp
+      - name: run
+        run: |
+          printf 'default(nbthreads, 4)\ndefault(threadsizemax, "512M")\ndefault(parisizemax, "12G")\nread("check.gp")\nprint(check(${{ matrix.n }}, 1))\n' > run.gp
+          timeout 21000 gp -q run.gp < /dev/null | tee out_${{ matrix.n }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.n }}
+          path: out_${{ matrix.n }}.txt
