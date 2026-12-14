@@ -56,6 +56,16 @@ jobs:
           path: ckpt
           key: ckpt-${{ inputs.n }}-${{ github.run_id }}
 
+      - name: upload final certificate (downloadable from the run page)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cert-${{ inputs.n }}
+          path: |
+            ckpt/cert_${{ inputs.n }}
+            ckpt/cert_${{ inputs.n }}.primo
+          if-no-files-found: ignore
+
       - name: verify certificate (if finished)
         run: |
           f=ckpt/cert_${{ inputs.n }}
