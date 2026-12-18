@@ -1,0 +1,73 @@
+name: Compute a(20) in PARI/GP (20-node matrix)
+on: [workflow_dispatch]
+
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        c1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        part: [0, 1]
+    steps:
+      - name: Install PARI/GP
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pari-gp
+
+      - name: Compute branch c1=${{ matrix.c1 }}, part=${{ matrix.part }}
+        run: |
+          cat << 'EOF' > queens.gp
+          dfs(cols, d1, d2, prev, mask) = {
+            if(cols == mask, return(1));
+            my(bad = bitand(mask, bitor(bitor(cols, bitor(d1, d2)), bitor(prev << 2, prev >> 2))), avail = mask - bad, res = 0, b);
+            while(avail,
+              b = bitand(avail, -avail);
+              avail -= b;
+              res += dfs(bitor(cols, b), (bitor(d1, b)) << 1, (bitor(d2, b)) >> 1, b, mask)
+            );
+            res;
+          }
+
+          subtask(n, c1, c2) = {
+            my(mask = (1 << n) - 1, b1 = 1 << c1, b2 = 1 << c2);
+            my(bad = bitor(bitor(b1, bitor(b1 << 1, b1 >> 1)), bitor(b1 << 2, b1 >> 2)));
+            if(bitand(b2, bad), return(0));
+            2 * dfs(bitor(b1, b2), (bitor(b1 << 1, b2)) << 1, (bitor(b1 >> 1, b2)) >> 1, b2, mask);
+          }
+          EOF
+
+          c1=${{ matrix.c1 }}
+          part=${{ matrix.part }}
+          if [ "$part" -eq 0 ]; then
+            start_c2=0; end_c2=9
+          else
+            start_c2=10; end_c2=19
+          fi
+
+          total=$(seq $start_c2 $end_c2 | xargs -I {} -P 4 bash -c "
+            gp -q -f -s 64M <(echo 'read(\"queens.gp\"); print(subtask(20, $c1, {}));')
+          " | awk '{s+=$1} END {printf "%.0f\n", s+0}')
+
+          echo "Branch c1=$c1 part=$part result: $total"
+          echo "$total" > res_${c1}_${part}.txt
+
+      - name: Upload branch result
+        uses: actions/upload-artifact@v4
+        with:
+          name: branch-${{ matrix.c1 }}-${{ matrix.part }}
+          path: res_${{ matrix.c1 }}_${{ matrix.part }}.txt
+
+  summarize:
+    needs: branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all branch results
+        uses: actions/download-artifact@v4
+        with:
+          path: results
+
+      - name: Sum total for a(20)
+        run: |
+          total=$(cat results/branch-*/res_*.txt | awk '{s+=$1} END {printf "%.0f\n", s}')
+          echo "========================================="
+          echo "TOTAL a(20) = $total"
+          echo "========================================="
